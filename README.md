@@ -1,54 +1,33 @@
-# MEATWARE
+# Meatware: Alternative Track
 
-**An abstract computational laboratory for investigating the emergence of evolution and cumulative adaptation.**
+**A deliberately opposing field-first implementation of the Meatware research question.**
 
-Meatware investigates whether heritable variation, differential propagation, selection and cumulative adaptation can arise from minimal interacting systems without encoding biological categories into the underlying model.
+This repository contains the alternative to the explicit, entity-and-relation-first primary reconstruction in [gemquota/meatware](https://github.com/gemquota/meatware).
 
-The substrate has no predefined organisms, cells, genes, species, metabolisms or reproductive operations. It models entities, state, relationships, transformations and configurable environmental processes. Biological terminology may classify observations, never define simulation primitives.
+## Alternative design
 
-## Project documents
+The new implementation begins with distributed continuous fields, local coupling, flux and recurrent patterns. It does not make persistent entities or relations universal simulation primitives. Coherent structures are inferred by read-only analysis.
 
-- [Experimental specification](docs/SPECIFICATION.md)
-- [Phased development plan](docs/DEVELOPMENT_PLAN.md)
-- [Architecture principles](docs/ARCHITECTURE_PRINCIPLES.md)
-- [Substrate model contract](docs/SUBSTRATE_MODEL.md)
-- [Transition and conflict-resolution contract](docs/TRANSITION_CONTRACT.md)
-- [Pending architecture decisions](docs/DECISIONS_PENDING.md)
-- [Phase 1 record](docs/PHASE_1.md)
-- [Phase 2 record](docs/PHASE_2.md)
-- [Phase 3 record](docs/PHASE_3.md)
-- [Phase 4 record](docs/PHASE_4.md)
-- [Interactive MVP 0.1](docs/MVP_0.1.md)
-- [Run manifest schema](docs/RUN_MANIFEST.md)
+- [Dual-track design and polarity matrix](docs/DUAL_TRACK_DESIGN.md)
+- [Field-first alternative specification](docs/ALTERNATIVE_FIELD_FIRST.md)
 
-## Current status
+## Current alternative implementation
 
-**Interactive MVP 0.1:** The Rust runtime now has a WebAssembly browser build and an interactive abstract-dynamics experiment. The interface supports configurable runs, stepping, replay, metrics, state-hash verification, versioned event-log export and runtime-generated, schema-versioned run manifests. Browser transitions now pass through the general entity/property substrate and append-only proposal event log. This is a narrow dynamics demonstration, not evidence of evolution or adaptation. The general substrate runtime remains under development. Phase 4 now includes a deterministic rule scheduler, bounded participant-combination evaluation, eligibility predicates, event-local stochastic streams, serializable rule descriptors and atomic relationship endpoint reconfiguration. The browser MVP also exposes generic relation formation with event-log replay.
+The independent Rust crate in `alternative/` currently implements finite scalar fields on a periodic 2D domain, explicit diffusion with a stability bound, mass-preserving periodic updates, and tests for spreading, conservation and unstable-step rejection.
 
-[Launch the live experiment](https://gemquota.github.io/meatware-/) · [MVP scope and limitations](docs/MVP_0.1.md)
-
-## Run the reference runtime
-
-Requires Rust stable and Cargo:
+Run it with:
 
 ```sh
+cd alternative
 cargo test
-cargo run --release
 ```
 
-## Central research question
+## Historical implementation
 
-> Under what conditions can interacting, persistent and variable configurations give rise to heritable change, differential propagation, selection and cumulative adaptation, without those phenomena being explicitly programmed into the substrate?
+The original root-level Rust/WASM MVP remains intact as a historical prototype. It is **not** the new alternative architecture and must not be used as evidence that the field-first implementation is complete.
 
-## Non-negotiable principles
+## Shared scientific constraints
 
-1. No biological primitives in the substrate.
-2. No hardcoded evolutionary outcomes or privileged reproduction operation.
-3. No universal fitness score.
-4. No assumption that complexity must increase.
-5. Analysis is observational and cannot modify simulation state.
-6. Baseline experiments are immutable and reproducible.
-7. Optimisations are compared against reference behaviour.
-8. Negative results and anomalies are preserved.
+The alternative must not hardcode biology, reproduction, fitness or adaptation. It must report numerical stability, discretisation, resolution sensitivity, uncertainty and causal limitations. Visual patterns alone are not evidence of evolution.
 
-Emergence is not guaranteed by architecture or visual demonstration. The project succeeds by testing hypotheses, preserving evidence, reproducing results and distinguishing negative findings from inadequate models or instrumentation.
+The primary track is developed independently in [gemquota/meatware](https://github.com/gemquota/meatware).
