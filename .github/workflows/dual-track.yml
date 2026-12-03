@@ -1,0 +1,25 @@
+name: Dual-track Rust validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "alternative/**"
+      - ".github/workflows/dual-track.yml"
+  pull_request:
+    paths:
+      - "alternative/**"
+      - ".github/workflows/dual-track.yml"
+  workflow_dispatch:
+
+jobs:
+  alternative-field-engine:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: alternative
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo fmt --check
+      - run: cargo test --all-targets
