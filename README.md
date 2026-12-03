@@ -1,33 +1,27 @@
-# Meatware: Alternative Track
+# Meatware-
 
-**A deliberately opposing field-first implementation of the Meatware research question.**
+Alternative, field-first reconstruction of the Meatware research concept.
 
-This repository contains the alternative to the explicit, entity-and-relation-first primary reconstruction in [gemquota/meatware](https://github.com/gemquota/meatware).
+This implementation intentionally opposes the primary [gemquota/meatware](https://github.com/gemquota/meatware) architecture. It starts from distributed fields, local coupling and flux. Coherent structures are inferred by analysis rather than represented as universal entity/relation objects.
 
-## Alternative design
+## Design
 
-The new implementation begins with distributed continuous fields, local coupling, flux and recurrent patterns. It does not make persistent entities or relations universal simulation primitives. Coherent structures are inferred by read-only analysis.
+- Continuous scalar/vector fields instead of object-owned properties.
+- Implicit recurrent patterns instead of universal persistent relation objects.
+- Local constitutive laws instead of a central generic interaction scheduler.
+- Parallel/local execution as the design centre.
+- Statistical and ensemble reproducibility instead of assuming bitwise replay.
+- Checkpoints and sampled probes instead of mandatory exhaustive microscopic event logs.
+- Approximation-aware optimisation from the beginning.
 
-- [Dual-track design and polarity matrix](docs/DUAL_TRACK_DESIGN.md)
-- [Field-first alternative specification](docs/ALTERNATIVE_FIELD_FIRST.md)
+## Root layout
 
-## Current alternative implementation
+- `src/`: alternative Rust field engine.
+- `docs/ALTERNATIVE_DESIGN.md`: architecture and numerical contract.
+- `docs/DUAL_TRACK.md`: comparison protocol.
 
-The independent Rust crate in `alternative/` currently implements finite scalar fields on a periodic 2D domain, explicit diffusion with a stability bound, mass-preserving periodic updates, and tests for spreading, conservation and unstable-step rejection.
+Run tests with `cargo test`.
 
-Run it with:
+## Shared constraints
 
-```sh
-cd alternative
-cargo test
-```
-
-## Historical implementation
-
-The original root-level Rust/WASM MVP remains intact as a historical prototype. It is **not** the new alternative architecture and must not be used as evidence that the field-first implementation is complete.
-
-## Shared scientific constraints
-
-The alternative must not hardcode biology, reproduction, fitness or adaptation. It must report numerical stability, discretisation, resolution sensitivity, uncertainty and causal limitations. Visual patterns alone are not evidence of evolution.
-
-The primary track is developed independently in [gemquota/meatware](https://github.com/gemquota/meatware).
+The alternative does not hardcode biology, reproduction, fitness or adaptation. It must report stability, discretisation, resolution sensitivity, uncertainty and causal limitations. A visually interesting pattern is not evidence of evolution.
