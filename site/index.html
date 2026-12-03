@@ -70,48 +70,134 @@
  <button id="console-toggle" type="button">▤ Debug console <span id="console-count">0</span></button>
  <aside id="console" hidden><div class="console-head"><span>DEBUG OUTPUT · TAP LOG TO COPY</span><div class="console-actions"><button id="copy-console">COPY</button><button id="clear-console">CLEAR</button><button id="close-console">×</button></div></div><div id="console-log" title="Tap to copy all console output">Waiting for runtime…</div></aside>
 <script type="module">
-import init, { World } from "./pkg/meatware.js";
 import { BUILD_SHA } from "./build-info.js";
 const $=id=>document.getElementById(id);
 const canvas=$("world"),ctx=canvas.getContext("2d");
-let world=null,running=false,raf=0,toastTimer=0,frame=0,lastFrame=0;
-const debugLines=[];
-function log(message,level="info"){debugLines.push(`[${new Date().toLocaleTimeString()}] ${level.toUpperCase()} ${message}`);if(debugLines.length>300)debugLines.shift();if(!$("console").hidden){const out=$("console-log");out.textContent=debugLines.join("\n");out.scrollTop=out.scrollHeight}$("console-count").textContent=debugLines.length;}
-function copyConsole(){const content=debugLines.join("\n");if(navigator.clipboard?.writeText){navigator.clipboard.writeText(content).then(()=>notify("Debug console copied."),()=>notify("Clipboard access was blocked.",true));}else{const area=document.createElement("textarea");area.value=content;document.body.append(area);area.select();try{document.execCommand("copy");notify("Debug console copied.");}catch(e){notify("Could not copy console output.",true)}area.remove();}}
-window.addEventListener("error",e=>log(`${e.message} (${e.filename}:${e.lineno})`,"error"));window.addEventListener("unhandledrejection",e=>log(`Unhandled promise rejection: ${String(e.reason)}`,"error"));
-function notify(message,error=false){const el=$("toast");el.textContent=message;el.classList.toggle("error",error);if(error)log(message,"error");el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),error?9000:3600)}
-async function copyText(text){try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text)}else{const area=document.createElement("textarea");area.value=text;document.body.append(area);area.select();if(!document.execCommand("copy"))throw new Error("Clipboard copy was rejected");area.remove()}notify("Error message copied.")}catch(e){log(`Clipboard copy failed: ${String(e)}`,"error");notify("Could not copy error message.",true)}}
-$("toast").addEventListener("click",()=>{const el=$("toast");if(el.classList.contains("error")&&el.textContent)copyText(el.textContent)})
+let worker=null, running=false, toastTimer=0, latest=null, requestId=0;
+const pending=new Map(), debugLines=[];
+function log(message,level="info"){
+  debugLines.push(`[${new Date().toLocaleTimeString()}] ${level.toUpperCase()} ${message}`);
+  if(debugLines.length>300)debugLines.shift();
+  if(!$("console").hidden){$("console-log").textContent=debugLines.join("\n");$("console-log").scrollTop=$("console-log").scrollHeight}
+  $("console-count").textContent=debugLines.length;
+}
+function notify(message,error=false){
+  const el=$("toast");el.textContent=message;el.classList.toggle("error",error);
+  if(error)log(message,"error");el.classList.add("show");clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove("show"),error?9000:3600);
+}
+async function copyText(text){
+  try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);
+  else{const a=document.createElement("textarea");a.value=text;document.body.append(a);a.select();if(!document.execCommand("copy"))throw Error("Clipboard rejected");a.remove()}
+  notify("Error message copied.");}catch(e){log("Clipboard copy failed: "+String(e),"error");notify("Could not copy error message.",true)}
+}
+function copyConsole(){copyText(debugLines.join("\n"))}
+window.addEventListener("error",e=>log(`${e.message} (${e.filename}:${e.lineno})`,"error"));
+window.addEventListener("unhandledrejection",e=>log("Unhandled promise rejection: "+String(e.reason),"error"));
+$("toast").addEventListener("click",()=>{const el=$("toast");if(el.classList.contains("error")&&el.textContent)copyText(el.textContent)});
 function params(){return {count:+$("count").value,seed:+$("seed").value>>>0,coupling:+$("coupling").value,alignment:+$("alignment").value,noise:+$("noise").value,radius:+$("radius").value,motion:+$("motion").value,damping:+$("damping").value}}
-function resize(){const dpr=Math.min(devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
-function makeWorld(){const p=params();world=new World(p.count,p.seed);world.set_coupling(p.coupling);world.set_alignment(p.alignment);world.set_noise(p.noise);world.set_radius(p.radius);world.set_motion(p.motion);world.set_damping(p.damping);frame=0;update();draw(true);$("status").textContent="● PAUSED";log(`World initialised: ${world.count()} entities, seed ${p.seed}.`)}
-function applyControls(report=true){if(!world)return;world.set_coupling(+$("coupling").value);world.set_alignment(+$("alignment").value);world.set_noise(+$("noise").value);world.set_radius(+$("radius").value);world.set_motion(+$("motion").value);world.set_damping(+$("damping").value);if(report)log(`Parameters applied: coupling ${$("coupling").value}, alignment ${$("alignment").value}, noise ${$("noise").value}, range ${$("radius").value}, motion ${$("motion").value}, inertia ${$("damping").value}.`)}
-function update(){if(!world)return;const m=world.metrics(),vel=world.velocities();let speed=0;for(let i=0;i<vel.length;i+=2)speed+=Math.hypot(vel[i],vel[i+1]);speed/=Math.max(1,vel.length/2);$("m-count").textContent=world.count();$("m-tick").textContent=world.tick().toLocaleString();$("m-a").textContent=m[1].toFixed(3);$("m-b").textContent=m[2].toFixed(3);$("m-speed").textContent=speed.toFixed(4);$("m-relations").textContent=world.relation_count().toLocaleString();const sm=world.structure_metrics();$("m-components").textContent=sm[0].toLocaleString();$("m-largest").textContent=sm[1].toLocaleString();$("m-degree").textContent=sm[2].toFixed(2);$("m-strength").textContent=sm[3].toFixed(2);$("count-out").textContent=$("count").value;$("coupling-out").textContent=(+$("coupling").value).toFixed(2);$("noise-out").textContent=(+$("noise").value).toFixed(3);$("radius-out").textContent=(+$("radius").value).toFixed(3);$("motion-out").textContent=(+$("motion").value).toFixed(2);$("damping-out").textContent=(+$("damping").value).toFixed(3)}
-function draw(clear=false){if(!world)return;const w=canvas.clientWidth,h=canvas.clientHeight;if(clear){ctx.fillStyle="#08100e";ctx.fillRect(0,0,w,h)}else{ctx.fillStyle="rgba(8,16,14,.19)";ctx.fillRect(0,0,w,h)}ctx.strokeStyle="rgba(166,227,183,.035)";ctx.lineWidth=1;for(let i=1;i<12;i++){ctx.beginPath();ctx.moveTo(w*i/12,0);ctx.lineTo(w*i/12,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,h*i/12);ctx.lineTo(w,h*i/12);ctx.stroke()}const pos=world.positions(),ch=world.channels(),vel=world.velocities();ctx.lineWidth=1;const edges=world.relation_edges();for(let i=0;i<edges.length;i+=5){ctx.strokeStyle=`rgba(166,227,183,${.06+.62*edges[i+4]})`;ctx.lineWidth=.6+edges[i+4]*1.8;let dx=edges[i+2]-edges[i],dy=edges[i+3]-edges[i+1];if(dx>.5)dx-=1;if(dx<-.5)dx+=1;if(dy>.5)dy-=1;if(dy<-.5)dy+=1;const x=edges[i]*w,y=edges[i+1]*h,ex=x+dx*w,ey=y+dy*h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();}for(let i=0;i<pos.length;i+=2){const a=ch[i],b=ch[i+1],x=pos[i]*w,y=pos[i+1]*h,vx=vel[i]*w,vy=vel[i+1]*h,speed=Math.hypot(vel[i],vel[i+1]);const hue=145+Math.round((a-b)*75),light=48+Math.round(Math.max(a,b)*20),r=2.0+3.0*(a+b)/2;ctx.globalAlpha=.16+.30*Math.max(a,b);ctx.fillStyle=`hsl(${hue} 70% 60%)`;ctx.beginPath();ctx.arc(x,y,r*3.8,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.8;ctx.fillStyle=`hsl(${hue} 55% ${light}%)`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();if(speed>.00012){ctx.globalAlpha=.58;ctx.strokeStyle=`hsl(${hue} 85% 78%)`;ctx.lineWidth=1;const ux=vx/speed,uy=vy/speed,len=7+Math.min(18,speed*2200),tx=x+ux*len,ty=y+uy*len;ctx.beginPath();ctx.moveTo(x-ux*3,y-uy*3);ctx.lineTo(tx,ty);ctx.stroke();ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-ux*5-uy*3,ty-uy*5+ux*3);ctx.moveTo(tx,ty);ctx.lineTo(tx-ux*5+uy*3,ty-uy*5-ux*3);ctx.stroke()}}ctx.globalAlpha=1}
-function stop(){running=false;cancelAnimationFrame(raf);$("run").textContent="Run";$("status").textContent="● PAUSED";log("Simulation paused.")}
-function loop(now=0){if(!running)return;if(!lastFrame||now-lastFrame>=50){try{world.step(1);frame++;lastFrame=now;if(frame%2===0){update();draw()}}catch(e){stop();notify("Simulation stopped: "+String(e),true);return}}raf=requestAnimationFrame(loop)}
-function start(){if(running){stop();return}running=true;lastFrame=0;$("run").textContent="Pause";$("status").textContent="● RUNNING";log("Simulation running at a 20 Hz simulation budget.");raf=requestAnimationFrame(loop)}
-$("run").addEventListener("click",start);
-$("console-toggle").addEventListener("click",()=>{$("console").hidden=!$("console").hidden;if(!$("console").hidden){$("console-log").textContent=debugLines.join("\n")||"Waiting for runtime…";$("console-log").scrollTop=$("console-log").scrollHeight}});$("close-console").addEventListener("click",()=>$("console").hidden=true);$("copy-console").addEventListener("click",copyConsole);$("console-log").addEventListener("click",copyConsole);$("clear-console").addEventListener("click",()=>{debugLines.length=0;$("console-log").textContent="Console cleared.";$("console-count").textContent="0"});
-$("step").addEventListener("click",()=>{stop();try{world.step(10);update();draw()}catch(e){notify("Step failed: "+String(e),true)}});
-$("reset").addEventListener("click",()=>{stop();makeWorld();start();notify("World reset. Simulation running.")});
-$("replay").addEventListener("click",()=>{stop();makeWorld();try{world.step(100);update();draw();$("status").textContent="● REPLAY COMPLETE";notify("Replayed 100 transitions from the initial state.")}catch(e){notify("Replay failed: "+String(e),true)}});
-$("form-relations").addEventListener("click",()=>{stop();const before=world.relation_count();try{const created=world.form_relations(+$("radius").value);const after=world.relation_count();update();draw();const message=created>0?`Created ${created.toLocaleString()} new relationships (${after.toLocaleString()} total).`:after>0?"No new relationships qualified. Existing relationships were preserved.":"No pairs were within the current interaction range. Increase Interaction range or run the simulation to redistribute positions.";notify(message,created===0);$("status").textContent=created>0?`● +${created} RELATIONS`:"● NO NEW RELATIONS";}catch(error){const message="Relationship formation failed: "+String(error);$("status").textContent="● RELATION ERROR";notify(message,true);console.error(message,error)}});
-$("verify").addEventListener("click",()=>{try{const ok=world.state_hash()===world.replay_hash();$("status").textContent=ok?"● REPLAY VERIFIED":"● REPLAY MISMATCH";notify(ok?"Event log replay matches the live state.":"Replay hash does not match the live state.",!ok)}catch(e){notify("Verification failed: "+String(e),true)}});
+function request(type,extra={}){
+  return new Promise((resolve,reject)=>{
+    const id=++requestId;pending.set(id,{resolve,reject});
+    worker.postMessage({id,type,...extra});
+  });
+}
+function resize(){
+  const dpr=Math.min(devicePixelRatio||1,1.5),r=canvas.getBoundingClientRect();
+  canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);draw(true);
+}
+function update(){
+  if(!latest)return;
+  const m=latest.metrics,s=latest.structure,v=latest.velocities;
+  let speed=0;for(let i=0;i<v.length;i+=2)speed+=Math.hypot(v[i],v[i+1]);
+  speed/=Math.max(1,v.length/2);
+  $("m-count").textContent=latest.count;$("m-tick").textContent=latest.tick.toLocaleString();
+  $("m-a").textContent=m[1].toFixed(3);$("m-b").textContent=m[2].toFixed(3);
+  $("m-speed").textContent=speed.toFixed(4);$("m-relations").textContent=latest.relations.toLocaleString();
+  $("m-components").textContent=s[0].toLocaleString();$("m-largest").textContent=s[1].toLocaleString();
+  $("m-degree").textContent=s[2].toFixed(2);$("m-strength").textContent=s[3].toFixed(2);
+  $("count-out").textContent=$("count").value;
+  $("coupling-out").textContent=(+$("coupling").value).toFixed(2);
+  $("alignment-out").textContent=(+$("alignment").value).toFixed(2);
+  $("noise-out").textContent=(+$("noise").value).toFixed(3);
+  $("radius-out").textContent=(+$("radius").value).toFixed(3);
+  $("motion-out").textContent=(+$("motion").value).toFixed(2);
+  $("damping-out").textContent=(+$("damping").value).toFixed(3);
+}
+function draw(clear=false){
+  if(!latest)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  ctx.fillStyle=clear?"#08100e":"rgba(8,16,14,.19)";ctx.fillRect(0,0,w,h);
+  ctx.strokeStyle="rgba(166,227,183,.035)";ctx.lineWidth=1;
+  for(let i=1;i<12;i++){ctx.beginPath();ctx.moveTo(w*i/12,0);ctx.lineTo(w*i/12,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,h*i/12);ctx.lineTo(w,h*i/12);ctx.stroke()}
+  const pos=latest.positions,ch=latest.channels,vel=latest.velocities,edges=latest.edges;
+  for(let i=0;i<edges.length;i+=5){
+    ctx.strokeStyle=`rgba(166,227,183,${.06+.62*edges[i+4]})`;ctx.lineWidth=.6+edges[i+4]*1.8;
+    let dx=edges[i+2]-edges[i],dy=edges[i+3]-edges[i+1];
+    if(dx>.5)dx-=1;if(dx<-.5)dx+=1;if(dy>.5)dy-=1;if(dy<-.5)dy+=1;
+    ctx.beginPath();ctx.moveTo(edges[i]*w,edges[i+1]*h);ctx.lineTo((edges[i]+dx)*w,(edges[i+1]+dy)*h);ctx.stroke();
+  }
+  for(let i=0;i<pos.length;i+=2){
+    const a=ch[i],b=ch[i+1],x=pos[i]*w,y=pos[i+1]*h,vx=vel[i]*w,vy=vel[i+1]*h;
+    const speed=Math.hypot(vel[i],vel[i+1]),hue=145+Math.round((a-b)*75),light=48+Math.round(Math.max(a,b)*20),r=2+3*(a+b)/2;
+    ctx.globalAlpha=.16+.30*Math.max(a,b);ctx.fillStyle=`hsl(${hue} 70% 60%)`;ctx.beginPath();ctx.arc(x,y,r*3.8,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=.8;ctx.fillStyle=`hsl(${hue} 55% ${light}%)`;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    if(speed>.00012){ctx.globalAlpha=.58;ctx.strokeStyle=`hsl(${hue} 85% 78%)`;ctx.lineWidth=1;const ux=vx/speed,uy=vy/speed,len=7+Math.min(18,speed*2200),tx=x+ux*len,ty=y+uy*len;ctx.beginPath();ctx.moveTo(x-ux*3,y-uy*3);ctx.lineTo(tx,ty);ctx.stroke();ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-ux*5-uy*3,ty-uy*5+ux*3);ctx.moveTo(tx,ty);ctx.lineTo(tx-ux*5+uy*3,ty-uy*5-ux*3);ctx.stroke()}
+  }
+  ctx.globalAlpha=1;
+}
+function setRunning(value){running=value;$("run").textContent=running?"Pause":"Run";$("status").textContent=running?"● RUNNING":"● PAUSED"}
+worker=new Worker("./simulation-worker.js",{type:"module"});
+worker.onmessage=({data})=>{
+  if(data.type==="snapshot"){latest=data;update();draw();return}
+  if(data.type==="fatal"){setRunning(false);log("Worker simulation failed: "+data.message,"error");notify("Simulation stopped: "+data.message,true);return}
+  if(data.type==="response"){
+    const p=pending.get(data.id);if(!p)return;pending.delete(data.id);
+    data.ok?p.resolve(data.data):p.reject(new Error(data.data));
+  }
+};
+worker.onerror=e=>{setRunning(false);log("Worker crashed: "+e.message,"error");notify("Simulation worker crashed. Open debug console.",true)};
+async function runCommand(type,extra={}){try{return await request(type,extra)}catch(e){log(type+" failed: "+String(e),"error");notify(type+" failed: "+String(e),true);throw e}}
+$("run").addEventListener("click",async()=>{
+  try{if(running){await runCommand("stop");setRunning(false)}else{await runCommand("start");setRunning(true);log("Simulation running in isolated worker at 20 Hz.")}}
+  catch(_){}
+});
+$("console-toggle").addEventListener("click",()=>{$("console").hidden=!$("console").hidden;if(!$("console").hidden){$("console-log").textContent=debugLines.join("\n")||"Waiting for runtime…";$("console-log").scrollTop=$("console-log").scrollHeight}});
+$("close-console").addEventListener("click",()=>$("console").hidden=true);
+$("copy-console").addEventListener("click",copyConsole);$("console-log").addEventListener("click",copyConsole);
+$("clear-console").addEventListener("click",()=>{debugLines.length=0;$("console-log").textContent="Console cleared.";$("console-count").textContent="0"});
+$("step").addEventListener("click",async()=>{try{await runCommand("stop");setRunning(false);await runCommand("step",{steps:10})}catch(_){}});
+$("reset").addEventListener("click",async()=>{try{await runCommand("reset",{params:params()});setRunning(false);notify("World reset. Press Run to start.")}catch(_){}});
+$("replay").addEventListener("click",async()=>{try{await runCommand("replay",{steps:100});setRunning(false);$("status").textContent="● REPLAY COMPLETE";notify("Replayed 100 transitions from the initial state.")}catch(_){}});
+$("form-relations").addEventListener("click",async()=>{try{await runCommand("stop");setRunning(false);const r=await runCommand("relations",{radius:+$("radius").value});notify(r.created?`Created ${r.created.toLocaleString()} new relationships (${r.total.toLocaleString()} total).`:"No new relationships qualified.",!r.created);$("status").textContent=r.created?`● +${r.created} RELATIONS`:"● NO NEW RELATIONS"}catch(_){}});
+$("verify").addEventListener("click",async()=>{try{const r=await runCommand("verify");$("status").textContent=r.ok?"● REPLAY VERIFIED":"● REPLAY MISMATCH";notify(r.ok?"Event log replay matches the live state.":"Replay hash does not match the live state.",!r.ok)}catch(_){}});
 function download(text,name){const blob=new Blob([text],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$("export-log").addEventListener("click",()=>{try{download(world.export_event_log(),"meatware-event-log.json");notify("Event log exported.")}catch(e){notify("Event log export failed: "+String(e),true)}});
-$("export").addEventListener("click",()=>{try{download(world.export_manifest(BUILD_SHA),"meatware-run-manifest.json");notify("Run manifest exported.")}catch(e){notify("Manifest export failed: "+String(e),true)}});
-for(const id of ["coupling","alignment","noise","radius","motion","damping"]){$(id).addEventListener("input",()=>{applyControls(false);update();draw(true)});$(id).addEventListener("change",()=>applyControls(true))}
+$("export-log").addEventListener("click",async()=>{try{download(await runCommand("export-log"),"meatware-event-log.json");notify("Event log exported.")}catch(_){}});
+$("export").addEventListener("click",async()=>{try{download(await runCommand("export-manifest",{build:BUILD_SHA}),"meatware-run-manifest.json");notify("Run manifest exported.")}catch(_){}});
+for(const id of ["coupling","alignment","noise","radius","motion","damping"]){
+  $(id).addEventListener("input",()=>{update()});
+  $(id).addEventListener("change",()=>runCommand("controls",{params:params()}).then(()=>log("Parameters applied.")).catch(()=>{}));
+}
 $("count").addEventListener("input",update);$("seed").addEventListener("change",update);
-function collapse(){const panel=$("panel");panel.classList.toggle("collapsed");$("collapse").textContent=panel.classList.contains("collapsed")?"+":"−"}
+function collapse(){const p=$("panel");p.classList.toggle("collapsed");$("collapse").textContent=p.classList.contains("collapsed")?"+":"−"}
 $("collapse").addEventListener("click",collapse);
 function hidePanel(){$("panel").hidden=true;$("toggle-panel").hidden=false}
 $("hide-panel").addEventListener("click",hidePanel);
 $("toggle-panel").addEventListener("click",()=>{$("panel").hidden=false;$("toggle-panel").hidden=true});
 $("fullscreen").addEventListener("click",async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){notify("Fullscreen request unavailable in this browser.",true)}});
 document.addEventListener("fullscreenchange",()=>$("fullscreen").textContent=document.fullscreenElement?"Exit fullscreen":"Enter fullscreen");
-document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="BUTTON"){e.preventDefault();start()}if(e.key==="Escape"&&$("panel").hidden){$("panel").hidden=false;$("toggle-panel").hidden=true}});
-try{log("Loading WebAssembly runtime…");await init();makeWorld();window.addEventListener("resize",resize);resize();$("status").textContent="● READY";log(`Runtime ready. Build ${BUILD_SHA.slice(0,8)}. Start paused; press Run when ready.`)}catch(error){$("status").textContent="● STARTUP FAILED";log(`Runtime startup failed: ${error?.stack||error}`,"error");notify("Simulation failed to initialise. Open the debug console for details.",true);throw error}
+document.addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="INPUT"&&e.target.tagName!=="BUTTON"){e.preventDefault();$("run").click()}if(e.key==="Escape"&&$("panel").hidden){$("panel").hidden=false;$("toggle-panel").hidden=true}});
+window.addEventListener("resize",resize);
+try{
+  log("Starting isolated WebAssembly worker…");
+  await runCommand("init",{params:params(),build:BUILD_SHA});
+  resize();$("status").textContent="● READY";
+  log(`Runtime ready. Build ${BUILD_SHA.slice(0,8)}. Simulation runs off the UI thread.`);
+}catch(error){
+  $("status").textContent="● STARTUP FAILED";log("Runtime startup failed: "+String(error?.stack||error),"error");
+  notify("Simulation failed to initialise. Open the debug console for details.",true);
+}
 </script>
 </body>
 </html>
