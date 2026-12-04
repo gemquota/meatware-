@@ -37,6 +37,35 @@ impl ScalarField {
     }
 }
 
+
+/// Named collection of independent scalar fields with shared dimensions.
+#[derive(Clone, Debug, Default)]
+pub struct FieldSet { fields: Vec<(String, ScalarField)> }
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldDiagnostics { pub total: f64, pub mean: f64, pub minimum: f64, pub maximum: f64 }
+impl FieldSet {
+    pub fn new() -> Self { Self::default() }
+    pub fn add_field(&mut self, name: impl Into<String>, field: ScalarField) -> Result<usize, Error> {
+        let name=name.into();
+        if name.trim().is_empty() || self.fields.iter().any(|(n,_)| n==&name) { return Err(Error::InvalidValue); }
+        if let Some((_, first))=self.fields.first() {
+            if first.dimensions()!=field.dimensions() { return Err(Error::InvalidDimensions); }
+        }
+        self.fields.push((name,field)); Ok(self.fields.len()-1)
+    }
+    pub fn len(&self)->usize { self.fields.len() }
+    pub fn is_empty(&self)->bool { self.fields.is_empty() }
+    pub fn name(&self,index:usize)->Option<&str> { self.fields.get(index).map(|(n,_)| n.as_str()) }
+    pub fn field(&self,index:usize)->Option<&ScalarField> { self.fields.get(index).map(|(_,f)| f) }
+    pub fn field_mut(&mut self,index:usize)->Option<&mut ScalarField> { self.fields.get_mut(index).map(|(_,f)| f) }
+    pub fn diagnostics(&self,index:usize)->Option<FieldDiagnostics> {
+        let f=self.field(index)?; let total=f.total();
+        let minimum=f.values.iter().copied().fold(f64::INFINITY,f64::min);
+        let maximum=f.values.iter().copied().fold(f64::NEG_INFINITY,f64::max);
+        Some(FieldDiagnostics { total, mean:total/f.values.len() as f64, minimum, maximum })
+    }
+}
+
 /// Two coupled fields with Gray-Scott-style local reaction and periodic diffusion.
 /// This is a numerical experiment, not a biological model.
 #[derive(Clone, Debug)]
@@ -96,6 +125,21 @@ impl ReactionDiffusion {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn field_set_tracks_multiple_independent_fields(){
+        let mut fields=FieldSet::new();
+        let mut temperature=ScalarField::new(4,4,18.0).unwrap(); temperature.set(1,1,24.0).unwrap();
+        let nutrients=ScalarField::new(4,4,0.25).unwrap();
+        assert_eq!(fields.add_field("temperature",temperature).unwrap(),0);
+        assert_eq!(fields.add_field("nutrients",nutrients).unwrap(),1);
+        assert_eq!(fields.name(0),Some("temperature")); assert_eq!(fields.name(1),Some("nutrients"));
+        let d=fields.diagnostics(0).unwrap(); assert_eq!(d.maximum,24.0); assert_eq!(d.minimum,18.0);
+        assert_eq!(fields.diagnostics(1).unwrap().mean,0.25);
+    }
+    #[test]fn field_set_rejects_duplicate_names_and_mismatched_dimensions(){
+        let mut fields=FieldSet::new(); fields.add_field("a",ScalarField::new(4,4,0.0).unwrap()).unwrap();
+        assert_eq!(fields.add_field("a",ScalarField::new(4,4,1.0).unwrap()),Err(Error::InvalidValue));
+        assert_eq!(fields.add_field("b",ScalarField::new(2,4,1.0).unwrap()),Err(Error::InvalidDimensions));
+    }
     #[test]fn periodic_diffusion_conserves_total(){
         let mut f=ScalarField::new(8,8,0.0).unwrap(); f.set(3,3,1.0).unwrap(); let before=f.total();
         f.diffuse(0.2,0.5).unwrap(); assert!((f.total()-before).abs()<1e-12);
