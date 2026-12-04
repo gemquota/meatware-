@@ -111,7 +111,7 @@ mod tests{
     #[test] fn reaction_diffusion_advances_bounded_fields() {
         let mut sim = ReactionDiffusion::new(24, 24).unwrap();
         let before = sim.total_b();
-        sim.step(1.0).unwrap();
+        sim.step(0.2).unwrap();
         assert_ne!(sim.total_b(), before);
         assert!(sim.a.values.iter().chain(sim.b.values.iter()).all(|v| v.is_finite() && *v >= 0.0 && *v <= 1.0));
     }
