@@ -87,6 +87,10 @@ pub struct ReactionDiffusion {
     pub kill: f64,
     pub diffusion_a: f64,
     pub diffusion_b: f64,
+    /// Positive integer exponent in the nonlinear A * B^order reaction term.
+    pub reaction_order: u32,
+    /// Nonnegative multiplier applied to the local reaction rate.
+    pub reaction_rate: f64,
 }
 impl ReactionDiffusion {
     pub fn new(width: usize, height: usize) -> Result<Self, Error> {
@@ -99,12 +103,14 @@ impl ReactionDiffusion {
                 b.set(x, y, 0.25)?;
             }
         }
-        Ok(Self { a, b, feed: 0.035, kill: 0.062, diffusion_a: 1.0, diffusion_b: 0.5 })
+        Ok(Self { a, b, feed: 0.035, kill: 0.062, diffusion_a: 1.0, diffusion_b: 0.5, reaction_order: 2, reaction_rate: 1.0 })
     }
     pub fn step(&mut self, dt: f64) -> Result<(), Error> {
         if !dt.is_finite() || dt <= 0.0 || self.feed < 0.0 || self.kill < 0.0 ||
             !self.feed.is_finite() || !self.kill.is_finite() ||
             !self.diffusion_a.is_finite() || !self.diffusion_b.is_finite() ||
+            !self.reaction_rate.is_finite() || self.reaction_rate < 0.0 ||
+            self.reaction_order == 0 || self.reaction_order > 8 ||
             self.diffusion_a * dt > 0.25 || self.diffusion_b * dt > 0.25 {
             return Err(Error::InvalidDiffusion);
         }
@@ -116,7 +122,7 @@ impl ReactionDiffusion {
             let bv = self.b.get(x,y)?;
             let lap_a = self.laplacian(&self.a,x,y)?;
             let lap_b = self.laplacian(&self.b,x,y)?;
-            let reaction = av * bv * bv;
+            let reaction = self.reaction_rate * av * bv.powi(self.reaction_order as i32);
             let na = (av + dt * (self.diffusion_a * lap_a - reaction + self.feed * (1.0-av))).clamp(0.0,1.0);
             let nb = (bv + dt * (self.diffusion_b * lap_b + reaction - (self.kill+self.feed)*bv)).clamp(0.0,1.0);
             next_a.set(x,y,na)?;
@@ -136,6 +142,19 @@ impl ReactionDiffusion {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn reaction_kinetics_are_configurable_and_validated(){
+        let mut slow=ReactionDiffusion::new(16,16).unwrap();
+        let mut fast=slow.clone();
+        slow.reaction_rate=0.25;
+        fast.reaction_rate=2.0;
+        slow.step(0.1).unwrap(); fast.step(0.1).unwrap();
+        assert_ne!(slow.total_b(),fast.total_b());
+        let mut invalid=ReactionDiffusion::new(8,8).unwrap();
+        invalid.reaction_order=0;
+        let before=invalid.total_b();
+        assert_eq!(invalid.step(0.1),Err(Error::InvalidDiffusion));
+        assert_eq!(invalid.total_b(),before);
+    }
     #[test]fn gradient_and_flux_follow_periodic_field_slope(){
         let mut f=ScalarField::new(5,5,0.0).unwrap();
         for y in 0..5 { for x in 0..5 { f.set(x,y,x as f64).unwrap(); } }
