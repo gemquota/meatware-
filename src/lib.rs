@@ -36,6 +36,63 @@ impl ScalarField {
         self.values=next; Ok(())
     }
 }
+
+/// Two coupled fields with Gray-Scott-style local reaction and periodic diffusion.
+/// This is a numerical experiment, not a biological model.
+#[derive(Clone, Debug)]
+pub struct ReactionDiffusion {
+    pub a: ScalarField,
+    pub b: ScalarField,
+    pub feed: f64,
+    pub kill: f64,
+    pub diffusion_a: f64,
+    pub diffusion_b: f64,
+}
+impl ReactionDiffusion {
+    pub fn new(width: usize, height: usize) -> Result<Self, Error> {
+        let mut a = ScalarField::new(width, height, 1.0)?;
+        let mut b = ScalarField::new(width, height, 0.0)?;
+        let (cx, cy) = (width / 2, height / 2);
+        for y in cy.saturating_sub(4)..=(cy + 4).min(height - 1) {
+            for x in cx.saturating_sub(4)..=(cx + 4).min(width - 1) {
+                a.set(x, y, 0.5)?;
+                b.set(x, y, 0.25)?;
+            }
+        }
+        Ok(Self { a, b, feed: 0.035, kill: 0.062, diffusion_a: 1.0, diffusion_b: 0.5 })
+    }
+    pub fn step(&mut self, dt: f64) -> Result<(), Error> {
+        if !dt.is_finite() || dt <= 0.0 || self.feed < 0.0 || self.kill < 0.0 ||
+            !self.feed.is_finite() || !self.kill.is_finite() ||
+            !self.diffusion_a.is_finite() || !self.diffusion_b.is_finite() ||
+            self.diffusion_a * dt > 0.25 || self.diffusion_b * dt > 0.25 {
+            return Err(Error::InvalidDiffusion);
+        }
+        let (w, h) = self.a.dimensions();
+        let mut next_a = self.a.clone();
+        let mut next_b = self.b.clone();
+        for y in 0..h { for x in 0..w {
+            let av = self.a.get(x,y)?;
+            let bv = self.b.get(x,y)?;
+            let lap_a = self.laplacian(&self.a,x,y)?;
+            let lap_b = self.laplacian(&self.b,x,y)?;
+            let reaction = av * bv * bv;
+            let na = (av + dt * (self.diffusion_a * lap_a - reaction + self.feed * (1.0-av))).clamp(0.0,1.0);
+            let nb = (bv + dt * (self.diffusion_b * lap_b + reaction - (self.kill+self.feed)*bv)).clamp(0.0,1.0);
+            next_a.set(x,y,na)?;
+            next_b.set(x,y,nb)?;
+        }}
+        self.a = next_a; self.b = next_b; Ok(())
+    }
+    fn laplacian(&self, field: &ScalarField, x: usize, y: usize) -> Result<f64, Error> {
+        let (w,h) = field.dimensions();
+        let c = field.get(x,y)?;
+        Ok(field.get((x+w-1)%w,y)? + field.get((x+1)%w,y)? +
+           field.get(x,(y+h-1)%h)? + field.get(x,(y+1)%h)? - 4.0*c)
+    }
+    pub fn total_b(&self) -> f64 { self.b.total() }
+}
+
 #[cfg(test)]
 mod tests{
     use super::*;
