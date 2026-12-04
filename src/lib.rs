@@ -19,6 +19,17 @@ impl ScalarField {
     pub fn dimensions(&self)->(usize,usize){(self.width,self.height)}
     pub fn total(&self)->f64{self.values.iter().sum()}
     pub fn mean(&self)->f64{self.total()/self.values.len() as f64}
+    /// Central-difference gradient with periodic boundaries.
+    pub fn gradient(&self,x:usize,y:usize)->Result<(f64,f64),Error>{
+        self.index(x,y)?;
+        let gx=(self.get((x+1)%self.width,y)?-self.get((x+self.width-1)%self.width,y)?)*0.5;
+        let gy=(self.get(x,(y+1)%self.height)?-self.get(x,(y+self.height-1)%self.height)?)*0.5;
+        Ok((gx,gy))
+    }
+    pub fn flux(&self,x:usize,y:usize,mobility:f64)->Result<(f64,f64),Error>{
+        if !mobility.is_finite() || mobility<0.0 { return Err(Error::InvalidValue); }
+        let (gx,gy)=self.gradient(x,y)?; Ok((-mobility*gx,-mobility*gy))
+    }
     /// Periodic-boundary explicit diffusion. Stability bound: diffusion * dt <= 1/4.
     pub fn diffuse(&mut self,diffusion:f64,dt:f64)->Result<(),Error>{
         if !diffusion.is_finite()||!dt.is_finite()||diffusion<0.0||dt<0.0||diffusion*dt>0.25{
@@ -125,6 +136,17 @@ impl ReactionDiffusion {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn gradient_and_flux_follow_periodic_field_slope(){
+        let mut f=ScalarField::new(5,5,0.0).unwrap();
+        for y in 0..5 { for x in 0..5 { f.set(x,y,x as f64).unwrap(); } }
+        let (gx,gy)=f.gradient(2,2).unwrap(); assert_eq!(gx,1.0); assert_eq!(gy,0.0);
+        let (fx,fy)=f.flux(2,2,2.0).unwrap(); assert_eq!(fx,-2.0); assert_eq!(fy,0.0);
+    }
+    #[test]fn gradient_rejects_out_of_bounds_and_invalid_mobility(){
+        let f=ScalarField::new(3,3,0.0).unwrap();
+        assert_eq!(f.gradient(3,0),Err(Error::OutOfBounds));
+        assert_eq!(f.flux(0,0,f64::NAN),Err(Error::InvalidValue));
+    }
     #[test]fn field_set_tracks_multiple_independent_fields(){
         let mut fields=FieldSet::new();
         let mut temperature=ScalarField::new(4,4,18.0).unwrap(); temperature.set(1,1,24.0).unwrap();
