@@ -107,4 +107,19 @@ mod tests{
     #[test]fn unstable_step_rejected(){
         let mut f=ScalarField::new(2,2,0.0).unwrap(); assert_eq!(f.diffuse(1.0,1.0),Err(Error::InvalidDiffusion));
     }
+
+    #[test] fn reaction_diffusion_advances_bounded_fields() {
+        let mut sim = ReactionDiffusion::new(24, 24).unwrap();
+        let before = sim.total_b();
+        sim.step(1.0).unwrap();
+        assert_ne!(sim.total_b(), before);
+        assert!(sim.a.values.iter().chain(sim.b.values.iter()).all(|v| v.is_finite() && *v >= 0.0 && *v <= 1.0));
+    }
+    #[test] fn reaction_diffusion_rejects_unstable_step_without_mutation() {
+        let mut sim = ReactionDiffusion::new(12, 12).unwrap();
+        let before = sim.total_b();
+        assert_eq!(sim.step(1.0), Err(Error::InvalidDiffusion));
+        assert_eq!(sim.total_b(), before);
+    }
+
 }
