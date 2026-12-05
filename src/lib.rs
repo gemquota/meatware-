@@ -1,5 +1,5 @@
 #[derive(Clone, Debug, PartialEq)]
-pub enum Error { InvalidDimensions, InvalidDiffusion, InvalidValue, OutOfBounds }
+pub enum Error { InvalidDimensions, InvalidDiffusion, InvalidValue, InvalidLaw, OutOfBounds }
 
 #[derive(Clone, Debug)]
 pub struct ScalarField { width: usize, height: usize, values: Vec<f64> }
@@ -77,6 +77,26 @@ impl FieldSet {
     }
 }
 
+/// Nonlinear constitutive relation mapping a field gradient to a scalar flux.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PowerLaw {
+    pub mobility: f64,
+    /// Positive exponent: 1 is linear; values above 1 are shear-thickening.
+    pub exponent: f64,
+}
+impl PowerLaw {
+    pub fn flux(&self, gradient: f64) -> Result<f64, Error> {
+        if !self.mobility.is_finite() || self.mobility < 0.0 ||
+            !self.exponent.is_finite() || self.exponent <= 0.0 || self.exponent > 8.0 ||
+            !gradient.is_finite() {
+            return Err(Error::InvalidLaw);
+        }
+        let magnitude=self.mobility * gradient.abs().powf(self.exponent);
+        let flux= -gradient.signum() * magnitude;
+        if flux.is_finite() { Ok(flux) } else { Err(Error::InvalidLaw) }
+    }
+}
+
 /// Two coupled fields with Gray-Scott-style local reaction and periodic diffusion.
 /// This is a numerical experiment, not a biological model.
 #[derive(Clone, Debug)]
@@ -142,6 +162,19 @@ impl ReactionDiffusion {
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn constitutive_power_law_maps_gradient_to_signed_flux(){
+        let linear=PowerLaw { mobility:2.0,exponent:1.0 };
+        assert_eq!(linear.flux(3.0).unwrap(),-6.0);
+        assert_eq!(linear.flux(-3.0).unwrap(),6.0);
+        let nonlinear=PowerLaw { mobility:2.0,exponent:2.0 };
+        assert_eq!(nonlinear.flux(3.0).unwrap(),-18.0);
+        assert_eq!(nonlinear.flux(0.0).unwrap(),0.0);
+    }
+    #[test]fn constitutive_law_rejects_invalid_parameters_and_overflow(){
+        assert_eq!(PowerLaw { mobility:-1.0,exponent:1.0 }.flux(1.0),Err(Error::InvalidLaw));
+        assert_eq!(PowerLaw { mobility:1.0,exponent:0.0 }.flux(1.0),Err(Error::InvalidLaw));
+        assert_eq!(PowerLaw { mobility:f64::MAX,exponent:8.0 }.flux(100.0),Err(Error::InvalidLaw));
+    }
     #[test]fn reaction_kinetics_are_configurable_and_validated(){
         let mut slow=ReactionDiffusion::new(16,16).unwrap();
         let mut fast=slow.clone();
