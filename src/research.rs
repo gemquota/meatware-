@@ -54,6 +54,6 @@ mod tests{
  use super::*;
  #[test]fn checkpoint_round_trip_preserves_field_and_step(){let mut f=ScalarField::new(3,2,0.0).unwrap();f.set(2,1,4.5).unwrap();let c=FieldCheckpoint::capture(&f,91);let restored=c.restore().unwrap();assert_eq!(c.step,91);assert_eq!(restored.get(2,1).unwrap(),4.5);assert_eq!(c.dimensions(),(3,2));}
  #[test]fn reflective_and_periodic_edges_are_explicit_and_finite(){let mut a=ScalarField::new(3,3,0.0).unwrap();a.set(0,1,1.0).unwrap();let mut b=a.clone();diffuse_with_edges(&mut a,0.2,0.5,EdgeMode::Periodic).unwrap();diffuse_with_edges(&mut b,0.2,0.5,EdgeMode::Reflective).unwrap();assert_ne!(a.get(2,1).unwrap(),b.get(2,1).unwrap());}
- #[test]fn mass_audit_accounts_for_sources_and_sinks(){let a=MassAudit::new(10.0,4.0,3.0,11.5).unwrap();assert!(a.is_balanced(1e-12));assert!(!a.is_balanced(0.1));}
+ #[test]fn mass_audit_accounts_for_sources_and_sinks(){let a=MassAudit::new(10.0,4.0,3.0,11.0).unwrap();assert!(a.is_balanced(1e-12));let b=MassAudit::new(10.0,4.0,3.0,11.5).unwrap();assert!(!b.is_balanced(0.1));}
  #[test]fn pattern_propagation_is_deterministic_and_generation_counted(){let mut p=Pattern::new(5,5,{let mut v=vec![false;25];v[12]=true;v}).unwrap();p.advance(1).unwrap();assert_eq!(p.generation,1);assert_eq!(p.population(),5);let mut q=p.clone();p.advance(2).unwrap();q.advance(2).unwrap();assert_eq!(p,q);}
 }
