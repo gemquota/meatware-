@@ -49,6 +49,36 @@ impl Pattern {
     pub fn population(&self)->usize{self.active.iter().filter(|v|**v).count()}
 }
 
+
+/// 010–020: integrated experiments and field-coupled emergence primitives.
+#[derive(Clone,Debug,PartialEq)]
+pub struct FieldExperiment { pub seed:u64,pub steps:u64,pub initial_mass:f64,pub final_mass:f64 }
+impl FieldExperiment { pub fn mass_delta(&self)->Result<f64,Error>{if !self.initial_mass.is_finite()||!self.final_mass.is_finite(){return Err(Error::InvalidValue)}Ok(self.final_mass-self.initial_mass)}}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct FieldDifferentiation { pub value:f64,pub threshold:f64 }
+impl FieldDifferentiation { pub fn is_differentiated(&self)->bool{self.value.is_finite()&&self.threshold.is_finite()&&self.value.abs()>=self.threshold.abs()}}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct Coupling { pub coefficient:f64,pub rate:f64,pub min:f64,pub max:f64 }
+impl Coupling { pub fn adapt(&mut self,error:f64)->Result<f64,Error>{if [self.coefficient,self.rate,self.min,self.max,error].iter().any(|v|!v.is_finite())||self.rate<0.0||self.min>self.max{return Err(Error::InvalidValue)}self.coefficient=(self.coefficient+self.rate*error).clamp(self.min,self.max);Ok(self.coefficient)}}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct FieldCompetition { pub available:f64,pub pressure_a:f64,pub pressure_b:f64 }
+impl FieldCompetition { pub fn partition(&self)->Result<(f64,f64),Error>{if [self.available,self.pressure_a,self.pressure_b].iter().any(|v|!v.is_finite()||*v<0.0){return Err(Error::InvalidValue)}let sum=self.pressure_a+self.pressure_b;if sum==0.0{return Ok((0.0,0.0))}Ok((self.available*self.pressure_a/sum,self.available*self.pressure_b/sum))}}
+pub fn field_order_parameter(field:&ScalarField)->f64{let mean=field.mean();field.values.iter().map(|v|(v-mean).powi(2)).sum::<f64>()/field.values.len() as f64}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct MultiScaleStats { pub cells:usize,pub blocks:usize,pub mean:f64 }
+impl MultiScaleStats { pub fn aggregate(values:&[f64],block:usize)->Result<Self,Error>{if values.is_empty()||block==0||values.iter().any(|v|!v.is_finite()){return Err(Error::InvalidValue)}Ok(Self{cells:values.len(),blocks:values.len().div_ceil(block),mean:values.iter().sum::<f64>()/values.len() as f64})}}
+pub fn inherit_pattern(a:&Pattern,b:&Pattern,seed:u64)->Result<Pattern,PatternError>{if a.width!=b.width||a.height!=b.height{return Err(PatternError::InvalidDimensions)}let active=a.active.iter().zip(&b.active).enumerate().map(|(i,(x,y))|{let bit=seed.rotate_left((i%64) as u32).wrapping_add(i as u64)&1;if bit==0{*x}else{*y}}).collect();Pattern::new(a.width,a.height,active)}
+pub fn select_pattern(population:&[Pattern],scores:&[f64],count:usize)->Result<Vec<Pattern>,Error>{if population.len()!=scores.len()||scores.iter().any(|v|!v.is_finite()){return Err(Error::InvalidValue)}let mut indices:Vec<usize>=(0..scores.len()).collect();indices.sort_by(|a,b|scores[*b].total_cmp(&scores[*a]));Ok(indices.into_iter().take(count).map(|i|population[i].clone()).collect())}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct FieldFeedback { pub baseline:f64,pub gain:f64 }
+impl FieldFeedback { pub fn update(&mut self,signal:f64,target:f64)->Result<f64,Error>{if [self.baseline,self.gain,signal,target].iter().any(|v|!v.is_finite())||self.gain<0.0{return Err(Error::InvalidValue)}self.baseline=(self.baseline+self.gain*(signal-target)).max(0.0);Ok(self.baseline)}}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct FieldCollective { pub count:usize,pub mean:f64,pub variance:f64 }
+impl FieldCollective { pub fn measure(field:&ScalarField)->Self{let mean=field.mean();let variance=field.values.iter().map(|v|(v-mean).powi(2)).sum::<f64>()/field.values.len() as f64;Self{count:field.values.len(),mean,variance}}}
+#[derive(Clone,Copy,Debug,PartialEq)]
+pub struct FieldBenchmark { pub samples:usize,pub mean:f64,pub minimum:f64,pub maximum:f64 }
+impl FieldBenchmark { pub fn summarize(values:&[f64])->Result<Self,Error>{if values.is_empty()||values.iter().any(|v|!v.is_finite()||*v<0.0){return Err(Error::InvalidValue)}Ok(Self{samples:values.len(),mean:values.iter().sum::<f64>()/values.len() as f64,minimum:values.iter().copied().fold(f64::INFINITY,f64::min),maximum:values.iter().copied().fold(f64::NEG_INFINITY,f64::max)})}}
+
 #[cfg(test)]
 mod tests{
  use super::*;
