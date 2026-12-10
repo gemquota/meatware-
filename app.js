@@ -8,12 +8,12 @@ function update(){let da=Number($("da").value),db=Number($("db").value),feed=Num
 function draw(){let im=ctx.createImageData(W,H),mass=0,active=0;for(let k=0;k<N;k++){let a=A[k],b=B[k],v=clamp(b*1.8,0,1),q=k*4;mass+=b;if(b>.12)active++;im.data[q]=Math.round(8+80*v+65*(1-a));im.data[q+1]=Math.round(14+180*v);im.data[q+2]=Math.round(34+210*v);im.data[q+3]=255}ctx.putImageData(im,0,0);$("step").textContent=step;$("mass").textContent=mass.toFixed(1);$("active").textContent=active;$("state").textContent=running?"RUNNING":"PAUSED"}
 function sync(){for(let id of ["da","db","feed","kill","dt"])$(id+"Out").textContent=Number($(id).value).toFixed(3)}
 function frame(t){if(running&&t-last>24){let n=Number($("speed").value);for(let i=0;i<n;i++)update();draw();last=t}requestAnimationFrame(frame)}
-$("toggle").onclick=()=>{running=!running;$("toggle").textContent=running?"Pause":"Resume";draw()};$("step").onclick=()=>{running=false;$("toggle").textContent="Resume";update();draw()};$("reset").onclick=reset;
+$("toggle").onclick=()=>{running=!running;$("toggle").textContent=running?"Pause":"Resume";draw()};$("stepOnce").onclick=()=>{running=false;$("toggle").textContent="Resume";update();draw()};$("reset").onclick=reset;
 for(let id of ["da","db","feed","kill","dt"])$(id).oninput=()=>{sync()};
 $("speed").oninput=()=> $("speedOut").textContent=$("speed").value;
 $("preset").onchange=()=>{mode=$("preset").value;reset()};
 $("seed").onchange=reset;
 $("save").onclick=()=>{localStorage.setItem("meatware-field",JSON.stringify({W,H,A:Array.from(A),B:Array.from(B),step,seed,mode}));$("notice").textContent="Field checkpoint saved locally."};
 $("load").onclick=()=>{try{let s=JSON.parse(localStorage.getItem("meatware-field"));if(!s||s.W!==W||s.H!==H)throw Error();A.set(s.A);B.set(s.B);step=s.step;seed=s.seed;mode=s.mode;$("preset").value=mode;draw();$("notice").textContent="Checkpoint restored."}catch(e){$("notice").textContent="No compatible checkpoint found."}};
-canvas.addEventListener("pointerdown",e=>{let r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);inject(x,y,e.shiftKey?18:9);draw()});
+let painting=false;canvas.addEventListener("pointerdown",e=>{painting=true;canvas.setPointerCapture(e.pointerId);paint(e)});canvas.addEventListener("pointermove",e=>{if(painting)paint(e)});canvas.addEventListener("pointerup",()=>painting=false);canvas.addEventListener("pointercancel",()=>painting=false);function paint(e){let r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);inject(x,y,e.shiftKey?18:9);draw()}
 function resize(){let r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);draw()}window.addEventListener("resize",resize);sync();reset();resize();requestAnimationFrame(frame)})();
