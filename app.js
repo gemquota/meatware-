@@ -1,0 +1,19 @@
+(()=>{"use strict";const $=id=>document.getElementById(id),canvas=$("field"),ctx=canvas.getContext("2d");let W=220,H=140,N=W*H,A=new Float32Array(N),B=new Float32Array(N),NA=new Float32Array(N),NB=new Float32Array(N),running=true,step=0,last=0,seed=7,mode="coral";
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),idx=(x,y)=>((y+H)%H)*W+(x+W)%W;
+function random(s){let t=s+0x6D2B79F5;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return(t^t>>>14)>>>0}
+function inject(x,y,r=9){for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(i*i+j*j<r*r){let k=idx(x+i,y+j);B[k]=Math.min(1,B[k]+.8);A[k]=Math.max(0,A[k]-.35)}}
+function reset(){A.fill(1);B.fill(0);step=0;seed=Number($("seed").value)||7;let s=seed;const rnd=()=>((s=random(s))/4294967296);for(let i=0;i<18;i++){let x=Math.floor(rnd()*W),y=Math.floor(rnd()*H);inject(x,y,3+Math.floor(rnd()*7))}if(mode==="mitosis"){$("feed").value=.036;$("kill").value=.064}else if(mode==="spots"){$("feed").value=.035;$("kill").value=.065}else{$("feed").value=.055;$("kill").value=.062}sync();draw()}
+function lap(F,x,y){let c=F[idx(x,y)];return F[idx(x-1,y)]*.2+F[idx(x+1,y)]*.2+F[idx(x,y-1)]*.2+F[idx(x,y+1)]*.2+F[idx(x-1,y-1)]*.05+F[idx(x+1,y-1)]*.05+F[idx(x-1,y+1)]*.05+F[idx(x+1,y+1)]*.05-c}
+function update(){let da=Number($("da").value),db=Number($("db").value),feed=Number($("feed").value),kill=Number($("kill").value),dt=Number($("dt").value);if(Math.max(da,db)*dt>.25){$("state").textContent="STABILITY LIMIT";return}for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=idx(x,y),a=A[k],b=B[k],reaction=a*b*b;NA[k]=clamp(a+(da*lap(A,x,y)-reaction+feed*(1-a))*dt,0,1);NB[k]=clamp(b+(db*lap(B,x,y)+reaction-(kill+feed)*b)*dt,0,1)}[A,NA]=[NA,A];[B,NB]=[NB,B];step++}
+function draw(){let im=ctx.createImageData(W,H),mass=0,active=0;for(let k=0;k<N;k++){let a=A[k],b=B[k],v=clamp(b*1.8,0,1),q=k*4;mass+=b;if(b>.12)active++;im.data[q]=Math.round(8+80*v+65*(1-a));im.data[q+1]=Math.round(14+180*v);im.data[q+2]=Math.round(34+210*v);im.data[q+3]=255}ctx.putImageData(im,0,0);$("step").textContent=step;$("mass").textContent=mass.toFixed(1);$("active").textContent=active;$("state").textContent=running?"RUNNING":"PAUSED"}
+function sync(){for(let id of ["da","db","feed","kill","dt"])$(id+"Out").textContent=Number($(id).value).toFixed(3)}
+function frame(t){if(running&&t-last>24){let n=Number($("speed").value);for(let i=0;i<n;i++)update();draw();last=t}requestAnimationFrame(frame)}
+$("toggle").onclick=()=>{running=!running;$("toggle").textContent=running?"Pause":"Resume";draw()};$("step").onclick=()=>{running=false;$("toggle").textContent="Resume";update();draw()};$("reset").onclick=reset;
+for(let id of ["da","db","feed","kill","dt"])$(id).oninput=()=>{sync()};
+$("speed").oninput=()=> $("speedOut").textContent=$("speed").value;
+$("preset").onchange=()=>{mode=$("preset").value;reset()};
+$("seed").onchange=reset;
+$("save").onclick=()=>{localStorage.setItem("meatware-field",JSON.stringify({W,H,A:Array.from(A),B:Array.from(B),step,seed,mode}));$("notice").textContent="Field checkpoint saved locally."};
+$("load").onclick=()=>{try{let s=JSON.parse(localStorage.getItem("meatware-field"));if(!s||s.W!==W||s.H!==H)throw Error();A.set(s.A);B.set(s.B);step=s.step;seed=s.seed;mode=s.mode;$("preset").value=mode;draw();$("notice").textContent="Checkpoint restored."}catch(e){$("notice").textContent="No compatible checkpoint found."}};
+canvas.addEventListener("pointerdown",e=>{let r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);inject(x,y,e.shiftKey?18:9);draw()});
+function resize(){let r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);draw()}window.addEventListener("resize",resize);sync();reset();resize();requestAnimationFrame(frame)})();
