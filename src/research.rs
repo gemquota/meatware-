@@ -87,3 +87,11 @@ mod tests{
  #[test]fn mass_audit_accounts_for_sources_and_sinks(){let a=MassAudit::new(10.0,4.0,3.0,11.0).unwrap();assert!(a.is_balanced(1e-12));let b=MassAudit::new(10.0,4.0,3.0,11.5).unwrap();assert!(!b.is_balanced(0.1));}
  #[test]fn pattern_propagation_is_deterministic_and_generation_counted(){let mut p=Pattern::new(5,5,{let mut v=vec![false;25];v[12]=true;v}).unwrap();p.advance(1).unwrap();assert_eq!(p.generation,1);assert_eq!(p.population(),5);let mut q=p.clone();p.advance(2).unwrap();q.advance(2).unwrap();assert_eq!(p,q);}
 }
+
+
+#[cfg(test)] mod milestone_010_020_tests { use super::*;
+#[test] fn experiment_and_benchmark_records_validate(){let e=FieldExperiment{seed:9,steps:10,initial_mass:4.0,final_mass:5.0};assert_eq!(e.mass_delta().unwrap(),1.0);let b=FieldBenchmark::summarize(&[2.0,4.0,6.0]).unwrap();assert_eq!(b.mean,4.0);}
+#[test] fn differentiation_coupling_and_competition_behave(){assert!(FieldDifferentiation{value:0.8,threshold:0.5}.is_differentiated());let mut c=Coupling{coefficient:0.5,rate:0.2,min:0.0,max:1.0};assert!((c.adapt(1.0).unwrap()-0.7).abs()<1e-12);assert_eq!(FieldCompetition{available:10.0,pressure_a:1.0,pressure_b:3.0}.partition().unwrap(),(2.5,7.5));}
+#[test] fn order_multiscale_and_inheritance_are_deterministic(){let mut f=ScalarField::new(2,2,0.0).unwrap();f.set(0,0,1.0).unwrap();assert!(field_order_parameter(&f)>0.0);assert_eq!(MultiScaleStats::aggregate(&[1.0,2.0,3.0],2).unwrap().blocks,2);let a=Pattern::new(2,2,vec![true,false,true,false]).unwrap();assert_eq!(inherit_pattern(&a,&a,4).unwrap().active,a.active);}
+#[test] fn selection_feedback_and_collective_metrics_are_stable(){let a=Pattern::new(1,1,vec![false]).unwrap();let b=Pattern::new(1,1,vec![true]).unwrap();assert_eq!(select_pattern(&[a.clone(),b.clone()],&[0.1,0.9],1).unwrap(),vec![b]);let mut f=FieldFeedback{baseline:1.0,gain:0.1};assert!((f.update(20.0,10.0).unwrap()-2.0).abs()<1e-12);let c=FieldCollective::measure(&ScalarField::new(2,2,3.0).unwrap());assert_eq!(c.mean,3.0);assert_eq!(c.variance,0.0);}
+}
