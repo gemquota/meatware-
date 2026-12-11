@@ -24,8 +24,30 @@ details{width:min(360px,50vw)}summary{color:var(--accent);letter-spacing:.12em;f
 .log{color:#c3c9bf}.log div{border-color:#ffffff12}
 @media(max-width:600px){.stats{top:83px}.stat{border-radius:11px 11px 11px 4px;padding:6px 8px}.stat b{font-size:16px}.panel{border-radius:14px 14px 14px 5px;padding:8px}details{width:min(270px,69vw)}}
 </style>
-<meta name="meatware-version" content="0.0.2"><meta name="description" content="Continuous three-field morphogenesis experiment with substrate-coupled reaction diffusion"></head><body><canvas id="field" width="880" height="560"></canvas>
-<div class="top"><div><div class="eyebrow">MEATWARE- / FIELD-FLUX ARCHITECTURE</div><h1>CONTINUOUS MORPHOGENESIS</h1><div class="muted" style="font-size:9px">Coupled chemistry · substrate depletion · diffusion · self-organisation</div></div><span class="chip" id="state">RUNNING</span></div>
+<style id="meatware-fractal-biolume">
+:root{--accent:#c2a4ff;--hot:#78ffe1;--violet:#e09cff;--acid:#d7ff83}
+body{background:radial-gradient(ellipse at 15% 15%,#143b4c 0,transparent 42%),radial-gradient(ellipse at 85% 8%,#41275c 0,transparent 44%),radial-gradient(ellipse at 50% 110%,#17443f 0,transparent 45%),#050812}
+body:before{opacity:.26;background:conic-gradient(from 45deg at 50% 50%,transparent,#5cecff35,transparent,#b58bff3a,transparent,#6dffd52a,transparent);filter:blur(70px);animation:fractalDrift 38s ease-in-out infinite alternate}
+body:after{opacity:.2;background:radial-gradient(circle at 25% 40%,#64eaff22,transparent 20%),radial-gradient(circle at 76% 60%,#ca8cff25,transparent 24%),radial-gradient(circle at 52% 88%,#76ffcf20,transparent 20%);filter:blur(42px);animation:sporeBreath 12s ease-in-out infinite alternate}
+@keyframes fractalDrift{to{transform:translate3d(3%,-3%,0) rotate(-24deg) scale(1.15)}}
+@keyframes sporeBreath{to{opacity:.36;transform:scale(1.08)}}
+#field{filter:saturate(1.34) contrast(1.12)}
+.top{background:linear-gradient(#050812dc,transparent)}
+.eyebrow{color:#8ef5ff;text-shadow:0 0 18px #6beaff55}
+h1{color:#f1edff;text-shadow:0 0 26px #b58bff55,0 0 54px #5cecff22}
+.chip{border-color:#b58bff77;background:#111126d9;box-shadow:0 0 24px #b58bff1c}
+.stat{background:linear-gradient(145deg,#102531e8,#21162fe8);border-color:#9b9dff3d;box-shadow:0 8px 32px #0007,0 0 24px #66eaff0d,inset 0 1px #ffffff12}
+.stat b{color:#8effed;text-shadow:0 0 18px #5cecff55}
+.panel{background:linear-gradient(145deg,#10232fe9,#21182feF);border-color:#b58bff48;box-shadow:0 18px 55px #0008,0 0 34px #8e70ff12,inset 0 1px #ffffff12}
+button,input,select{background:#0a1724;border-color:#a58cff55}
+button:hover{border-color:#8ef5ff;background:#162f42;box-shadow:0 0 18px #5cecff25}
+button.primary{background:linear-gradient(120deg,#15534e,#43275f);border-color:#a58cff99;box-shadow:inset 0 0 18px #b58bff16}
+summary,.tools a{color:#c4aaff}
+.control input{accent-color:#b58bff}
+@media(prefers-reduced-motion:reduce){body:before,body:after{animation:none}}
+</style>
+<meta name="meatware-version" content="0.0.3"><meta name="description" content="Continuous three-field morphogenesis experiment with substrate-coupled reaction diffusion"></head><body><canvas id="field" width="880" height="560"></canvas>
+<div class="top"><div><div class="eyebrow">MEATWARE- / FIELD-FLUX ARCHITECTURE</div><h1>CONTINUOUS MORPHOGENESIS</h1><div class="muted" style="font-size:9px">Coupled chemistry · recursive morphogenesis · spectral bioluminescence</div></div><span class="chip" id="state">RUNNING</span></div>
 <div class="stats"><div class="stat"><b id="step">0</b><small>ITERATIONS</small></div><div class="stat"><b id="mass">0</b><small>FIELD B MASS</small></div><div class="stat"><b id="active">0</b><small>ACTIVE CELLS</small></div><div class="stat"><b id="nutrient">1.00</b><small>MEAN SUBSTRATE</small></div><div class="stat"><b id="notice">READY</b><small>SIM STATUS</small></div><div class="stat"><b id="meanA">1.00</b><small>MEAN FIELD A</small></div><div class="stat"><b id="fieldRange">0.00–0.00</b><small>FIELD B RANGE</small></div></div>
 <div class="dock"><div class="panel"><div class="actions"><button class="primary" id="toggle">Pause</button><button id="fullscreen">Fullscreen</button><button id="stepOnce">Step</button><button id="reset">Reset</button></div><div class="muted" style="font-size:9px;margin-top:6px">Touch / drag to inject B · shift for broad pulse</div></div><div class="panel"><details><summary>FIELD PARAMETERS + CHECKPOINTS ⌄</summary><div class="controls">
 <div class="control full"><label>Pattern regime</label><select id="preset"><option value="coral">Coral growth</option><option value="mitosis">Mitosis</option><option value="spots">Spots</option><option value="waves">Waves</option></select></div>
@@ -34,4 +56,4 @@ details{width:min(360px,50vw)}summary{color:var(--accent);letter-spacing:.12em;f
 <div class="control"><label>Time step <output id="dtOut"></output></label><input id="dt" type="range" min=".1" max=".25" step=".01" value=".2"></div><div class="control"><label>Iterations / frame <output id="speedOut">3</output></label><input id="speed" type="range" min="1" max="16" value="3"></div>
 <div class="control full"><label>Seed</label><input id="seed" type="number" value="7" min="1" max="999999"></div></div>
 <div class="actions" style="margin-top:9px"><button id="save">Save</button><button id="load">Load</button><button id="export">Export JSON</button><button id="import">Import JSON</button><input id="file" type="file" accept="application/json" hidden></div></details><div class="tools"><a href="https://github.com/gemquota/meatware-">SOURCE ↗</a></div></div></div>
-<script src="app.js?v=0.0.2"></script></body></html>
+<script src="app.js?v=0.0.3"></script></body></html>
