@@ -1,6 +1,6 @@
 # Meatware-
 
-**Current experimental browser release:** `0.0.2` · [Release notes](RELEASE_NOTES.md)
+**Current experimental browser release:** `0.0.3` · [Release notes](RELEASE_NOTES.md)
 
 Alternative, field-first reconstruction of the Meatware research concept.
 
