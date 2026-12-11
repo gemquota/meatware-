@@ -1,17 +1,16 @@
-# Meatware field 0.0.2
+# Meatware continuous 0.0.3
 
-**Release type:** experimental engineering release  
-**Architecture:** continuous coupled reaction-diffusion fields
+**Release type:** visual experimental release  
+**Theme:** spectral morphogenesis, recursive contours and bioluminescence
 
-## Changes
-- Added adjustable substrate coupling to the reaction and growth terms.
-- Added mean Field A and Field B range diagnostics.
-- Checkpoints now preserve A, B and C, plus all simulation parameters.
-- Import validates grid dimensions, array lengths, finite values and normalized field bounds.
-- Tightened the explicit integration stability guard and made rejected steps visible.
-- Added Chromium smoke tests for seeded replay, full checkpoint round-trip, controls and runtime errors.
+## Visual changes
+- Added multi-octave procedural domain warping to the field colour response.
+- Added luminous contour filaments derived from the live reaction field.
+- Added drifting spore-like particles and a violet/cyan spectral palette.
+- Smoothed field presentation while retaining the underlying 220 × 140 simulation grid.
+- Reworked the atmosphere, panels and comparison hub to match the shared visual language.
 
-## Known limits
-- Fixed 220 × 140 grid with periodic boundaries.
-- Explicit finite-difference integration with clamped concentrations.
-- The substrate coupling is an experimental model parameter, not a calibrated physical constant.
+## Verification scope
+- Existing seeded replay and full-field checkpoint tests remain the functional baseline.
+- This release changes rendering and interface presentation, not reaction-diffusion equations.
+- Fractal modulation is a deterministic rendering function and does not modify simulation state.
