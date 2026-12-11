@@ -1,5 +1,7 @@
 # Meatware-
 
+**Current experimental browser release:** `0.0.2` · [Release notes](RELEASE_NOTES.md)
+
 Alternative, field-first reconstruction of the Meatware research concept.
 
 This implementation intentionally opposes the primary [gemquota/meatware](https://github.com/gemquota/meatware) architecture. It starts from distributed fields, local coupling and flux. Coherent structures are inferred by analysis rather than represented as universal entity/relation objects.
